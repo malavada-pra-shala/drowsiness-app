@@ -1,5 +1,5 @@
 // Change this number whenever you update the app, so phones fetch the new version
-const CACHE = "drowsy-v1";
+const CACHE = "drowsy-v2";
 const CORE = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (event) => {

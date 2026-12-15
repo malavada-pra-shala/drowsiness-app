@@ -148,20 +148,48 @@
     }
 
     // ---------- Alarm ----------
-    function beep() {
-      const now = performance.now();
-      if (now - lastBeep < 700) return;
-      lastBeep = now;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.frequency.value = 950;
-      gain.gain.value = 0.6;
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.35);
-      if (navigator.vibrate) navigator.vibrate(300);
-    }
+const ALARM_TEXT = "જાગો! જાગો!";   // "Wake up! Wake up!" in Gujarati
+let gujaratiVoice = null;
+
+// Phones load their voice list a moment after the page opens, so we look for
+// a Gujarati voice now and again whenever the list changes.
+function findGujaratiVoice() {
+  const voices = speechSynthesis.getVoices();
+  gujaratiVoice = voices.find((v) => v.lang.toLowerCase().startsWith("gu")) || null;
+}
+if ("speechSynthesis" in window) {
+  findGujaratiVoice();
+  speechSynthesis.addEventListener("voiceschanged", findGujaratiVoice);
+}
+
+function playTone() {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.frequency.value = 950;
+  gain.gain.value = 0.6;
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.35);
+}
+
+function beep() {   // name kept the same so the rest of the code still works
+  const now = performance.now();
+  if (now - lastBeep < 2500) return;     // repeat every 2.5 seconds
+  lastBeep = now;
+  if (navigator.vibrate) navigator.vibrate(300);
+
+  if (gujaratiVoice) {
+    const speech = new SpeechSynthesisUtterance(ALARM_TEXT);
+    speech.lang = "gu-IN";
+    speech.voice = gujaratiVoice;
+    speech.volume = 1;
+    speech.rate = 0.9;
+    speechSynthesis.speak(speech);
+  } else {
+    playTone();                           // fallback if no Gujarati voice exists
+  }
+}
 
     // ---------- Keep the screen on ----------
     async function requestWakeLock() {
@@ -202,6 +230,7 @@
         }
       } else {
         closedSince = null;
+        speechSynthesis.cancel();
         setState("alert", "Alert", "Eyes open.");
       }
     }
@@ -229,6 +258,7 @@
       try {
         // Created inside the tap handler: browsers only allow sound after a user action
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        speechSynthesis.speak(new SpeechSynthesisUtterance(""));
 
         const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
         try {
